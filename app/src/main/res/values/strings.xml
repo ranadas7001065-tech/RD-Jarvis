@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="parental_status_service_description">Visible parental safety status notification. No sensor capture.</string>
+</resources>
