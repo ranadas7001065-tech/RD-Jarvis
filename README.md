@@ -1,24 +1,27 @@
 # RD-Jarvis
 
-Privacy-first Android companion app.
+Privacy-first Android family safety dashboard.
 
-## Current build
-- Runtime permission controls for camera, microphone, and foreground location access.
-- Permission status display.
-- Shortcuts to Android app settings.
-- Clear disclosure that secure pairing, remote streaming, and live location sync are not implemented yet.
+## Current Android app
+- Family-safety dashboard UI with device pairing, permissions, location, camera/microphone session, activity log, and service-status sections.
+- Runtime permission status for camera, microphone, and location.
+- Shortcut to Android app settings.
+- Clear indication when backend services are not connected.
 
-## Required architecture for full consent-based sharing
-- A secure backend for authenticated device pairing, expiring one-time codes, session authorization, and revocation.
-- WebRTC signaling and encrypted media transport for user-approved live camera/audio sessions.
-- Android foreground services and persistent notifications for any ongoing camera, microphone, or location session.
-- A stop-sharing control available on the device being shared.
+## Not connected yet
+- Secure account and device-pairing backend.
+- Consent approval handshake between devices.
+- WebRTC signaling/media service.
+- Live location synchronization and foreground location service.
+- Auditable session lifecycle and revocation.
 
-## Privacy constraints
-The app must not secretly activate sensors, suppress Android privacy indicators, capture calls, read private messages, or bypass OS permissions.
+These services must be implemented around explicit approval on the device being shared. Camera, microphone, and location sessions must be visible and stoppable locally. Do not hide Android privacy indicators or collect private call/message content.
 
 ## Build
 Use JDK 17 and Gradle 8.9:
 ```bash
 gradle assembleDebug
 ```
+APK output: `app/build/outputs/apk/debug/app-debug.apk`.
+
+GitHub Actions builds a debug APK on pushes and pull requests to `main`.
