@@ -5,6 +5,7 @@ import android.app.Activity
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.graphics.Typeface
@@ -21,6 +22,7 @@ class MainActivity : Activity() {
     private lateinit var pairingStatus: TextView
     private lateinit var sessionStatus: TextView
     private lateinit var locationStatus: TextView
+    private lateinit var serviceStatus: TextView
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -48,9 +50,7 @@ class MainActivity : Activity() {
         box.addView(label(title, 16f, 0xFFFFFFFF.toInt(), true))
         val detail = label(body, 13f)
         box.addView(detail)
-        val params = LinearLayout.LayoutParams(-1, -2).apply {
-            bottomMargin = dp(12)
-        }
+        val params = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) }
         root.addView(box, params)
         return box to detail
     }
@@ -94,19 +94,54 @@ class MainActivity : Activity() {
             )
         })
 
-        val (_, sessions) = card("CAMERA & MICROPHONE", "No active session. Remote streaming is not configured.")
+        val (_, sessions) = card("CAMERA & MICROPHONE", "No active in-app session. This build does not capture or stream sensors.")
         sessionStatus = sessions
         root.addView(actionButton("Open sensor permission settings") {
             startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
         })
 
-        card("SESSION SAFETY", "A shared device must show a clear active-session notice and provide a Stop Sharing control locally. Android privacy indicators must remain enabled.")
-        card("ACTIVITY LOG", "No activity recorded. A future connected service should record pairing approvals, session start/stop, and permission changes without collecting private call or message content.")
-        card("SERVICE STATUS", "UI dashboard: available\nSecure account service: not connected\nDevice pairing: not connected\nWebRTC media: not connected\nLocation sync: not connected")
+        val (_, service) = card(
+            "FOREGROUND SAFETY SERVICE",
+            "Stopped. When enabled, Android shows a persistent notification. This service does not use camera, microphone or location."
+        )
+        serviceStatus = service
+        root.addView(actionButton("Start visible safety service") { startSafetyService() })
+        root.addView(actionButton("Stop safety service") { stopSafetyService() })
+
+        card("SESSION SAFETY", "Any future camera/microphone session must be started and accepted by the person using that device, with Android privacy indicators and a local Stop control.")
+        card("ACTIVITY LOG", "No activity recorded. No private call or message content is collected.")
+        card("SERVICE STATUS", "Dashboard: available\nVisible foreground status service: available\nDevice pairing: not connected\nMedia sessions: not implemented\nLocation sync: not connected")
 
         root.addView(label("Privacy rule: RD-Jarvis does not secretly activate sensors, hide indicators, capture WhatsApp calls, or read private messages.", 12f, 0xFFFFD28A.toInt()))
         scroll.addView(root)
         setContentView(scroll)
+    }
+
+    private fun startSafetyService() {
+        if (Build.VERSION.SDK_INT >= 33 &&
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 303)
+            return
+        }
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                startForegroundService(ParentalStatusService.startIntent(this))
+            } else {
+                startService(ParentalStatusService.startIntent(this))
+            }
+            serviceStatus.text = "Start requested. Android should show the persistent RD Jarvis notification."
+            Toast.makeText(this, "Visible safety service started.", Toast.LENGTH_SHORT).show()
+        } catch (error: Exception) {
+            serviceStatus.text = "Could not start service: ${error.javaClass.simpleName}"
+            Toast.makeText(this, "Could not start service. Check notification permission.", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun stopSafetyService() {
+        stopService(ParentalStatusService.stopIntent(this))
+        serviceStatus.text = "Stop requested. The persistent notification will be removed."
+        Toast.makeText(this, "Safety service stopped.", Toast.LENGTH_SHORT).show()
     }
 
     private fun refresh() {
@@ -117,7 +152,7 @@ class MainActivity : Activity() {
         permissionStatus.text = "Camera: ${if (allowed(Manifest.permission.CAMERA)) "Allowed" else "Not allowed"}\nMicrophone: ${if (allowed(Manifest.permission.RECORD_AUDIO)) "Allowed" else "Not allowed"}\nLocation: ${if (allowed(Manifest.permission.ACCESS_FINE_LOCATION) || allowed(Manifest.permission.ACCESS_COARSE_LOCATION)) "Allowed" else "Not allowed"}"
         pairingStatus.text = "No devices paired. Secure pairing service is not connected."
         locationStatus.text = "Not sharing. Permission alone does not start tracking or transmit location."
-        sessionStatus.text = "No active camera/microphone session. No remote streaming service is connected."
+        sessionStatus.text = "No active in-app camera/microphone session. Sensor capture and remote streaming are not implemented."
     }
 
     override fun onResume() {
@@ -127,6 +162,10 @@ class MainActivity : Activity() {
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        refresh()
+        if (requestCode == 303 && grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+            startSafetyService()
+        } else {
+            refresh()
+        }
     }
 }
