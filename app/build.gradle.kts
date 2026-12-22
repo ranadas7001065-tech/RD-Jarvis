@@ -6,7 +6,6 @@ plugins {
 android {
     namespace = "com.rdlifechanger.rdjarvis"
     compileSdk = 35
-
     defaultConfig {
         applicationId = "com.rdlifechanger.rdjarvis"
         minSdk = 23
